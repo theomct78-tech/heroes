@@ -59,4 +59,5 @@ export async function mountWorkshop(st,station){const key=(st.incub||[]).map(x=>
   (w.userData.ups||[]).forEach(u=>{try{u(t,dt)}catch(e){}});ench.userData.update(t,dt);vat.userData.update(t,dt);nest.userData.update(t,dt);
   cam.position.set(cp.x+Math.sin(t*.09)*.25,cp.y+Math.sin(t*.13)*.08,cp.z);cam.lookAt(ct);v.comp.render()};requestAnimationFrame(loop);return h}
 function K_(st){return((st.forge&&st.forge.jobs)||[]).length}
-export function hideWorkshop(){if(H)H.hide()}
+// quitter l'atelier libère la carte graphique (sur iPhone, plusieurs scènes 3D gardées en mémoire font planter l'appli)
+export function hideWorkshop(){if(H){H.dispose();H=null}}

@@ -13,6 +13,8 @@ let st=E.load()||E.newState();const now=()=>Date.now()+(st.clockOff||0);
 let hallV='home',tab='portails',bagF='tout',selKey=null,busy=false;
 const persist=()=>E.save(st);// en ligne : simple copie locale pour un démarrage instantané ; la vraie partie est sur le serveur
 let READY=false,ADMIN=false;
+// avant une grande scène 3D : on libère les décors de fond (sinon iOS manque de mémoire et relance l'appli)
+function freeBg(){try{if(HALL)HALL.hideAll()}catch(e){}try{if(WS)WS.hideWorkshop()}catch(e){}}
 // toute modification de la partie passe par ici : le serveur en ligne, les mêmes règles en local
 function replaceSt(n){for(const k of Object.keys(st))delete st[k];Object.assign(st,n)}
 let netN=0;const netBusy=on=>{netN+=on?1:-1;document.body.classList.toggle('net',netN>0)};
@@ -253,7 +255,7 @@ async function equipItem(id){const it=E.byId(st,id);if(!it||busy)return;busy=tru
  await new Promise(res=>heroView.equipFlow(it,()=>{const pw1=E.power(st);countUp(pw0,pw1);setTimeout(res,1700)}));
  const rk1=E.rankOf(E.power(st));if(rk1!==rk0&&D.LETTERS.indexOf(rk1)>D.LETTERS.indexOf(rk0))setTimeout(()=>toast('Rang '+rk1+' atteint ! Passe à la guilde pour l\'investiture.'),400)
  busy=false;render()}
-async function doInvest(){const rk=st.pendingRank;if(!rk||busy)return;busy=true;try{if(!H3)H3=await import('./hero3d.js');unmountHero();await H3.investiture(app,st,i=>E.byId(st,i),rk,snd)}catch(e){console.warn(e)}await act('invest');busy=false;render();if(upgrades().length)setTimeout(()=>equipBest(),600)}
+async function doInvest(){const rk=st.pendingRank;if(!rk||busy)return;busy=true;try{if(!H3)H3=await import('./hero3d.js');unmountHero();freeBg();await H3.investiture(app,st,i=>E.byId(st,i),rk,snd)}catch(e){console.warn(e)}await act('invest');busy=false;render();if(upgrades().length)setTimeout(()=>equipBest(),600)}
 // grimoire, familier, relique : 22B l'orbite
 async function equipSpecialItem(id){const it=E.byId(st,id);if(!it||busy)return;document.querySelectorAll('.sheet').forEach(x=>x.remove());
  if(st.no3d===1){const x=await act('equipSpecial',{id});if(x.error){toast(x.error);return}snd('equip_orbit');render();return}busy=true;tab='heros';render();let tries=0;while(!heroView&&tries++<100)await new Promise(r=>setTimeout(r,50));if(!heroView){await act('equipSpecial',{id});busy=false;render();return}await heroView.ready;
@@ -309,7 +311,7 @@ function sheet(it,o={}){const c=D.RCOL[it.rar];const gear=it.kind==='arme'||it.k
 // ---------- portail ----------
 async function doOpen(){if(busy)return;busy=true;const r=await act('portal',{letter:selKey});if(r.error){busy=false;snd('ui_error');toast(r.error);return}
  if(st.no3d!==1){const ld=document.createElement('div');ld.className='scene';ld.innerHTML='<div class="sc-load">OUVERTURE…</div>';app.appendChild(ld);
-  try{const m=await import('./scene3d.js');ld.remove();window.__muteAll=st.mute?1:0;await m.playPortal(r,app,{sub:it=>cardSub(it)+(it.power?' · '+fmtN(it.power)+' de puissance':'')+(gainOf(E.byId(st,it.id))>0?' · ▲ +'+fmtN(gainOf(E.byId(st,it.id))):''),notable})}catch(e){console.error(e);ld.remove()}}
+  try{freeBg();const m=await import('./scene3d.js');ld.remove();window.__muteAll=st.mute?1:0;await m.playPortal(r,app,{sub:it=>cardSub(it)+(it.power?' · '+fmtN(it.power)+' de puissance':'')+(gainOf(E.byId(st,it.id))>0?' · ▲ +'+fmtN(gainOf(E.byId(st,it.id))):''),notable})}catch(e){console.error(e);ld.remove()}}
  if(tab==='portails')render();showResult(r)}
 function showResult(r){const box=$('#result');if(!box){busy=false;render();return showResult(r)}const o=$('#open');if(o)o.disabled=true;
  const bl=r.bonus&&r.bonus.lines&&r.bonus.lines.length?`<p class="muted small">Bonus : ${r.bonus.lines.map(([w,v])=>w+' +'+String(Math.round(v*10)/10).replace('.',',')).join(' · ')}${r.bonus.raw>20?' (plafonné à +20)':''}</p>`:'';
@@ -350,10 +352,10 @@ function simulate(){const letter=E.rankOf(E.power(st));const copy=JSON.parse(JSO
 let A3=null;const a3=async()=>A3||(A3=await import('./atelier3d.js'));
 const MATS_TXT=(rar,y)=>Object.entries(y).map(([f,q])=>D.MATS[f][D.RARS.indexOf(rar)]+' ×'+q).join(' · ');
 async function doCollect(id){if(busy)return;busy=true;const r=await act('forgeFinish',{jobId:id});if(r.error){busy=false;toast(r.error);return}
- if(st.no3d!==1){try{const m=await a3();await m.forgeAnim(app,r.it,snd,cardSub(r.it)+' · '+fmtN(r.it.power)+' de puissance')}catch(e){console.warn(e)}}else snd('forge');
+ if(st.no3d!==1){try{freeBg();const m=await a3();await m.forgeAnim(app,r.it,snd,cardSub(r.it)+' · '+fmtN(r.it.power)+' de puissance')}catch(e){console.warn(e)}}else snd('forge');
  busy=false;render();if(r.ups)toast('Forge niveau '+r.lvl+' !');sheet(E.byId(st,r.it.id))}
 async function doEnchant(key){const it=E.byId(st,encItem);if(!it||busy)return;busy=true;const r=await act('enchant',{itemId:it.id,key,nature:encNat});if(r.error){busy=false;snd('ui_error');toast(r.error);return}
- if(st.no3d!==1){try{const m=await a3();await m.enchantAnim(app,it,r,snd)}catch(e){console.warn(e)}}else{window.__force=r.f;snd('enchant');toast(r.name+' '+K.roman(r.f)+' : +'+r.v+' pt')}
+ if(st.no3d!==1){try{freeBg();const m=await a3();await m.enchantAnim(app,it,r,snd)}catch(e){console.warn(e)}}else{window.__force=r.f;snd('enchant');toast(r.name+' '+K.roman(r.f)+' : +'+r.v+' pt')}
  busy=false;render();if(r.ups)toast('Enchantement niveau '+r.lvl+' !')}
 let recyR='';
 function obsolete(){return st.inv.filter(i=>isGear(i)&&!E.equippedIn(st,i.id).length&&gainOf(i)<=0&&i.rar!=='U'&&!(i.ench||[]).length&&!i.jackpot&&!i.lock&&(recyR?i.rar===recyR:i.rar!=='M'))}
@@ -361,11 +363,11 @@ async function recycleAll(){const L=obsolete();if(!L.length||busy)return;if(!con
  const x=await act('recycle',{ids:L.map(it=>it.id)});if(x.error){toast(x.error);return}const got=x.got;snd('recycle');
  toast('Recyclé : '+Object.entries(got).map(([k,q])=>{const[f,r]=k.split(':');return MATN(f,r)+' ×'+q}).join(' · '));render()}
 async function doRecycle(id){const it=E.byId(st,id);if(!it||busy)return;if(!confirmTwice('recy'+id)){toast('Touche encore pour recycler '+it.name);return}busy=true;const rx=await act('recycle',{ids:[id]});if(rx.error){busy=false;toast(rx.error);return}const r=rx.last;document.querySelectorAll('.sheet').forEach(x=>x.remove());
- const txt=MATS_TXT(r.rar,r.y);if(st.no3d!==1){try{const m=await a3();await m.recycleAnim(app,it,r,snd,txt)}catch(e){console.warn(e)}}else{snd('recycle');toast('Recyclé : '+txt)}busy=false;
+ const txt=MATS_TXT(r.rar,r.y);if(st.no3d!==1){try{freeBg();const m=await a3();await m.recycleAnim(app,it,r,snd,txt)}catch(e){console.warn(e)}}else{snd('recycle');toast('Recyclé : '+txt)}busy=false;
  if($('#result')&&$('#result').innerHTML){const c=document.querySelector(`.kc[data-id="${id}"]`);if(c)c.closest('.kw').remove()}else render()}
 let _cf={};function confirmTwice(k){const t=Date.now();if(_cf[k]&&t-_cf[k]<2500){_cf={};return true}_cf={[k]:t};return false}
 async function doHatch(id){if(busy)return;busy=true;const r=await act('hatch',{slotId:id});if(r.error){busy=false;toast(r.error);return}const f=r.fams[0];
- if(st.no3d!==1){try{const m=await a3();await m.hatchAnim(app,f,snd,K.famEffect(f).txt+(r.fams.length>1?' · Des jumeaux !':''))}catch(e){console.warn(e)}}else{snd('hatch');toast(f.name+' est né !')}
+ if(st.no3d!==1){try{freeBg();const m=await a3();await m.hatchAnim(app,f,snd,K.famEffect(f).txt+(r.fams.length>1?' · Des jumeaux !':''))}catch(e){console.warn(e)}}else{snd('hatch');toast(f.name+' est né !')}
  busy=false;toast(f.name+(r.fams.length>1?' et son jumeau rejoignent':' rejoint')+' la pension de la guilde');render()}
 function bindCards(root){root.querySelectorAll('.kc').forEach(t=>t.onclick=()=>openCard(t.dataset.id,t.dataset.mk));
  root.querySelectorAll('[data-open]').forEach(b=>b.onclick=e=>{e.stopPropagation();const it=CARDS.get(b.dataset.open);if(it)sheet(it.id?E.byId(st,it.id)||it:it)});
@@ -420,7 +422,7 @@ async function tutorial(d){const I=await import('./intro.js');const L=E.rankOf(E
  await new Promise(r=>p.querySelector('#in-key-ok').onclick=r);snd('ui_tap');
  if(!st.tutoDone){const r=await act('portal',{tuto:1});if(r.error){toast(r.error);await I.close(p);d.remove();return}
   await I.close(p);await I.anim(d,[{opacity:1},{opacity:0}],{duration:700});d.remove();
-  if(st.no3d!==1){try{const m=await import('./scene3d.js');window.__muteAll=st.mute?1:0;await m.playPortal(r,app,{sub:it=>cardSub(it)+(it.power?' · '+fmtN(it.power)+' de puissance':''),notable})}catch(e){console.error(e)}}
+  if(st.no3d!==1){try{freeBg();const m=await import('./scene3d.js');window.__muteAll=st.mute?1:0;await m.playPortal(r,app,{sub:it=>cardSub(it)+(it.power?' · '+fmtN(it.power)+' de puissance':''),notable})}catch(e){console.error(e)}}
  }else{await I.close(p);d.remove()}}
 // espace admin (serveur : réservé aux adresses administrateur)
 async function adminPanel(){const d=document.createElement('div');d.className='sheet';d.innerHTML='<div><h2 style="margin-top:0">Administration</h2><div id="admL" class="muted small">Chargement…</div><button class="btn ghost" id="cl" style="margin-top:14px">Fermer</button></div>';app.appendChild(d);d.onclick=e=>{if(e.target===d||e.target.id==='cl')d.remove()};

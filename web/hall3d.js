@@ -8,8 +8,8 @@ import {buildHall,buildAntechamber,loadCrests} from './decor.js';
 import {MODELS,HALL_KK} from './models.js';
 const GL={};let glP=null;const loadGL=()=>glP||(glP=Promise.all([loadCrests(),...HALL_KK.map(k=>new GLTFLoader().loadAsync(MODELS[k]).then(g=>{GL[k]=g}).catch(()=>{}))]));
 const BG={};
-async function mount(kind,guild){const id=kind+':'+guild;for(const k in BG)if(k!==id)BG[k].hide();if(BG[id]){BG[id].show();return BG[id]}
- for(const k in BG)if(k.startsWith(kind+':')){BG[k].dispose();delete BG[k]}
+// une seule scène de fond vivante à la fois : les autres sont libérées (mémoire limitée sur iPhone)
+async function mount(kind,guild){const id=kind+':'+guild;for(const k in BG)if(k!==id){BG[k].dispose();delete BG[k]}if(BG[id]){BG[id].show();return BG[id]}
  const cv=document.createElement('canvas');cv.className='bg3d';cv.style.opacity=0;document.body.prepend(cv);const h={cv,alive:true,on:true};BG[id]=h;
  h.show=()=>{h.on=true;cv.style.display='';cv.animate([{opacity:0},{opacity:1}],{duration:700,easing:'ease-out',fill:'forwards'})};h.hide=()=>{h.on=false;cv.style.display='none'};
  h.dispose=()=>{h.alive=false;try{h.v&&h.v.dispose()}catch(e){}cv.remove()};
@@ -25,7 +25,7 @@ async function mount(kind,guild){const id=kind+':'+guild;for(const k in BG)if(k!
   w.userData.ups.forEach(u=>{try{u(t,dt)}catch(e){}});h.fx.forEach(u=>u(dt));cam.position.set(P.x+Math.sin(t*.07)*1.2*sway,P.y+Math.sin(t*.11)*.25*sway,P.z+(kind==='hall'?-1.5:0)+Math.sin(t*.05)*1.5*sway);cam.lookAt(T.x+Math.sin(t*.06)*.6*sway,T.y,T.z);v.comp.render()};requestAnimationFrame(loop);return h}
 export const mountHall=guild=>mount('hall',guild);
 export const mountPortalRoom=()=>mount('portal',0);
-export function hideAll(){for(const k in BG)BG[k].hide()}
+export function hideAll(){for(const k in BG){BG[k].dispose();delete BG[k]}}
 export const hideHall=hideAll;
 
 // 3A · Le corbeau messager : un corbeau spectral traverse le hall, lâche la clé qui tombe en tournoyant
