@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - name: Dépendances
         working-directory: functions
         run: npm install --no-audit --no-fund
@@ -25,4 +25,4 @@ jobs:
           echo "Compte : $(jq -r .client_email "$GOOGLE_APPLICATION_CREDENTIALS")"
           gcloud projects get-iam-policy heroes-b1e11 --flatten="bindings[].members" --filter="bindings.members:$(jq -r .client_email "$GOOGLE_APPLICATION_CREDENTIALS")" --format="value(bindings.role)" || true
       - name: Déploiement (fonctions et règles)
-        run: npx -y firebase-tools@13 deploy --only functions,firestore --project heroes-b1e11 --non-interactive --force
+        run: npx -y firebase-tools@14 deploy --only functions,firestore --project heroes-b1e11 --non-interactive --force

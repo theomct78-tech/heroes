@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "main": "index.js",
-  "engines": { "node": "20" },
+  "engines": { "node": "22" },
   "scripts": {
     "prepare-shared": "mkdir -p shared && cp ../web/data.js ../web/engine.js ../web/craft.js ../web/quests.js ../web/shop.js ../web/actions.js shared/",
     "test": "npm run prepare-shared && node test.js"
