@@ -23,6 +23,7 @@ jobs:
       - name: Compte utilisé
         run: |
           echo "Compte : $(jq -r .client_email "$GOOGLE_APPLICATION_CREDENTIALS")"
-          gcloud projects get-iam-policy heroes-b1e11 --flatten="bindings[].members" --filter="bindings.members:$(jq -r .client_email "$GOOGLE_APPLICATION_CREDENTIALS")" --format="value(bindings.role)" || true
+      - name: Services Google nécessaires
+        run: gcloud services enable cloudbilling.googleapis.com run.googleapis.com eventarc.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firebaserules.googleapis.com firestore.googleapis.com --project heroes-b1e11
       - name: Déploiement (fonctions et règles)
         run: npx -y firebase-tools@14 deploy --only functions,firestore --project heroes-b1e11 --non-interactive --force
