@@ -6,7 +6,7 @@
 import * as E from './engine.js';
 import * as D from './data.js';
 export const PRICE={E:20,D:120,C:700,B:3500,A:15000,S:60000,M:250000,U:1000000};
-export function price(it){const b=PRICE[it.rar]||20;if(it.kind==='arme'||it.kind==='armure')return Math.round(b*[1,1,1.3,1.7][it.tier||1]);if(it.kind&&it.kind.startsWith('plan'))return Math.round(b*.4);if(it.kind==='mat')return Math.round(b*.05*(it.qty||1));if(it.kind==='oeuf')return 200;return b*2}
+export function price(it){const b=PRICE[it.rar]||20;if(it.kind==='arme'||it.kind==='armure'){const f=(it.ench||[]).reduce((a,e)=>a+(e.f||0),0);return Math.round(b*[1,1,1.3,1.7][it.tier||1]*(1+.1*f))}if(it.kind&&it.kind.startsWith('plan'))return Math.round(b*.4);if(it.kind==='mat')return Math.round(b*.05*(it.qty||1));if(it.kind==='oeuf')return 200;return b*2}
 const PERIOD=12*36e5,N=6;
 // [rareté, poids] selon ton rang
 const TABLE={E:[['E',100]],D:[['D',5],['E',95]],C:[['C',5],['D',45],['E',50]],B:[['B',5],['C',45],['D',50]],A:[['A',5],['B',45],['C',50]],
@@ -18,10 +18,10 @@ export function peak(st){const ord=D.RANKS.map(r=>r[0]);const r=E.rankOf(E.power
 export function windowOf(now){return Math.floor(now/PERIOD)}
 export function nextRenew(now){return(windowOf(now)+1)*PERIOD}
 export function shop(st,now=Date.now()){const w=windowOf(now);const rank=peak(st);
- if(!st.shop||st.shop.w!==w||st.shop.rank!==rank){const prev=st.shop&&st.shop.w;const R=rng(w*7919+(st.guild||0)*104729+(st.name||'').length*31);const items=[];
-  for(let i=0;i<N;i++){const rar=wp(R,TABLE[rank]||TABLE.E);if(R()<.15&&rar!=='M'){const fam=Object.keys(D.MATS)[Math.floor(R()*Object.keys(D.MATS).length)];const q=5+Math.floor(R()*11);items.push({kind:'mat',fam,rar,qty:q,name:D.MATS[fam][D.RARS.indexOf(rar)],id:'shop'+w+'_'+i})}
+ if(!st.shop||st.shop.w!==w||st.shop.rank!==rank||st.shop.v!==2){const prev=st.shop&&st.shop.w;const R=rng(w*7919+(st.guild||0)*104729+(st.name||'').length*31);const items=[];
+  for(let i=0;i<N;i++){const rar=wp(R,TABLE[rank]||TABLE.E);if(R()<.15&&rar!=='M'){const fam=Object.keys(D.MATS)[Math.floor(R()*Object.keys(D.MATS).length)];const[qa,qb]=D.MAT_QTY[rank]||D.MAT_QTY.E;const q=qa+Math.floor(R()*(qb-qa+1));/* jamais plus que ce qu'un coffre de ton rang peut donner */items.push({kind:'mat',fam,rar,qty:q,name:D.MATS[fam][D.RARS.indexOf(rar)],id:'shop'+w+'_'+i})}
    else{const kind=R()<1/3?'arme':'armure';const tier=wp(R,[[1,60],[2,30],[3,10]]);const list=kind==='arme'?D.WEAPONS:D.ARMORS;const type=list[Math.floor(R()*list.length)][0];const it=E.makeGear(kind,rar,tier,{portal:'la boutique de la guilde',date:now},type);it.id='shop'+w+'_'+i+'_'+Math.floor(R()*1e9).toString(36);items.push(it)}}
-  st.shop={w,rank,items,sold:[],fresh:prev!==undefined&&prev!==w}}
+  st.shop={v:2,w,rank,items,sold:[],fresh:prev!==undefined&&prev!==w}}
  return st.shop}
 export const shopPrice=it=>Math.round(price(it)*1.3);
 export function buy(st,idx,now=Date.now()){const s=shop(st,now);const it=s.items[idx];if(!it||s.sold.includes(idx))return{error:'Cet article est déjà vendu.'};const p=shopPrice(it);if((st.gold||0)<p)return{error:'Il te manque '+(p-(st.gold||0)).toLocaleString('fr-FR')+' or.'};
@@ -32,3 +32,10 @@ export const SALARY={E:150,D:350,C:800,B:2000,A:5000,S:12000,NAT:25000,CNT:40000
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 export function salaryDue(st,now=Date.now()){if(!st.onbDone)return 0;if(st.salaryDay===dayKey(now))return 0;const r=peak(st);let a=SALARY[r]||150;const rel=st.equip&&st.equip.relique&&E.byId(st,st.equip.relique);if(rel&&rel.god==='Orun'&&rel.rar==='U')a=Math.round(a*1.25);return a}
 export function paySalary(st,now=Date.now()){const a=salaryDue(st,now);if(!a)return 0;st.salaryDay=dayKey(now);st.gold=(st.gold||0)+a;return a}
+
+// ---------- Marché entre joueurs (règles du doc, appliquées par le serveur) ----------
+export const MARKET={min:.7,max:1.5,tax:.05,buyback:.6,life:24*36e5,maxListings:8};
+// garde-fou : on n'achète qu'une rareté au plus une lettre au-dessus de son rang (Unique à partir de CNT)
+export const BUY_CAP={E:'D',D:'C',C:'B',B:'A',A:'S',S:'M',NAT:'M',CNT:'U',MDE:'U'};
+export const canBuyRar=(st,rar)=>D.RARS.indexOf(rar)<=D.RARS.indexOf(BUY_CAP[peak(st)]||'D');
+export const marketSellable=(st,it)=>!!it&&!['familier','grimoire','mat'].includes(it.kind)&&!E.equippedIn(st,it.id).length;
