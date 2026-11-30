@@ -1,0 +1,21 @@
+rules_version = '2';
+// Autorité serveur : aucun client n'écrit directement dans la base.
+// Toutes les modifications passent par la fonction « act », qui rejoue les règles du jeu côté serveur dans une transaction.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // ta partie : lisible par toi seul
+    match /players/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // vitrine publique minimale des 9 héros (nom, guilde, rang, puissance)
+    match /public/{uid} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    // marché entre joueurs et annonces (comète) : lecture pour les joueurs connectés
+    match /market/{id} { allow read: if request.auth != null; allow write: if false; }
+    match /feed/{id}   { allow read: if request.auth != null; allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

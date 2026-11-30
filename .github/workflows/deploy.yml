@@ -1,0 +1,24 @@
+name: Déployer le serveur
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**','web/data.js','web/engine.js','web/craft.js','web/quests.js','web/shop.js','web/actions.js','firestore.rules','firebase.json','.github/workflows/deploy.yml']
+  workflow_dispatch:
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Dépendances
+        working-directory: functions
+        run: npm install --no-audit --no-fund
+      - name: Tests des règles du jeu
+        working-directory: functions
+        run: npm test
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+      - name: Déploiement (fonctions et règles)
+        run: npx -y firebase-tools@13 deploy --only functions,firestore --project heroes-b1e11 --non-interactive --force

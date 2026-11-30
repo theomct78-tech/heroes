@@ -1,0 +1,4 @@
+const C='heroes-v16';const F=['./','app.js','armors.js','atelier3d.js','ceremony.js','chests.js','craft.js','data.js','decor.js','engine.js','fam3d.js','fx.js','guilds.js','hall3d.js','hero3d.js','icon.svg','index.html','intro.js','items.js','library3d.js','lore.js','loredata.js','manifest.webmanifest','models.js','myth3d.js','quests.js','reveal.js','scene3d.js','sfx.js','shop.js','shop3d.js','thumbs.js','weapons.js','workshop3d.js'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F))));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x))))));
+self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request))));
