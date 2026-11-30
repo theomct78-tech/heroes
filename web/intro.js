@@ -52,16 +52,16 @@ export const PROLOGUE=[
  [{t:'Alors les dieux sont allés en chercher une.'},{t:'La tienne.',cls:'gold'}]];
 // ---------- le premier lancement, étape par étape (reprend où l'on s'était arrêté) ----------
 export async function onboarding(app,api){const{st,persist}=api;let d=document.querySelector('.intro')||stage(app);d.style.opacity=1;
- const step=v=>{st.onb=v;persist()};
- if(!st.onb||st.onb<1){await pages(d,PROLOGUE);step(1)}
+ const step=v=>api.act('onb',{step:v});
+ if(!st.onb||st.onb<1){await pages(d,PROLOGUE);await step(1)}
  if(st.onb<2){const p=await panel(d,`<div class="in-k">Le registre du Hall</div><h3>Quel est ton nom ?</h3><p>Les guildes inscrivent chaque héros au registre. Ce nom te suivra jusqu'au bout.</p><input id="in-name" maxlength="16" placeholder="Ton nom de héros" autocomplete="off" spellcheck="false"><div class="in-err"></div><button class="in-btn" id="in-ok">Inscrire mon nom</button>`);
   const inp=p.querySelector('#in-name');setTimeout(()=>inp.focus(),50);
-  await new Promise(res=>{const go=()=>{const v=inp.value.trim().replace(/[<>&"]/g,'').replace(/\s+/g,' ').slice(0,16);if(v.length<2){const e=p.querySelector('.in-err');e.textContent='Deux lettres au moins.';anim(inp,[{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:320,easing:'ease-out'});return}st.name=v;st.named=1;res()};
+  await new Promise(res=>{let sending=false;const go=async()=>{if(sending)return;const v=inp.value.trim().replace(/[<>&"]/g,'').replace(/\s+/g,' ').slice(0,16);if(v.length<2){const e=p.querySelector('.in-err');e.textContent='Deux lettres au moins.';anim(inp,[{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:320,easing:'ease-out'});return}sending=true;const r=await api.act('name',{name:v});sending=false;if(r&&r.error&&!st.named){p.querySelector('.in-err').textContent=r.error;return}res()};
    p.querySelector('#in-ok').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter'){inp.blur();go()}}});
-  await close(p);step(2)}
- if(st.onb<3){await api.appearance(d);step(3)}
- if(st.onb<3.5){d=document.querySelector('.intro')||stage(app);try{const M=await import('./ceremony.js');await M.ceremony(d,st,{sfx:api.sfx||(()=>{}),speech:async G=>{const p=await panel(d,`<div class="in-k">${G.cap} · capitaine</div><img class="cer-crest" src="${api.crest||''}" alt=""><h3>Bienvenue chez les ${G.n}, ${st.name}.</h3><p class="cer-motto">« ${G.m} »</p><p>Ton grimoire porte nos armes, désormais. Ici, on t'apprendra à ouvrir les portails. Et surtout à en revenir.</p><button class="in-btn" id="in-ok">Rejoindre les ${G.n}</button>`);p.classList.add('cer-panel');await new Promise(r=>p.querySelector('#in-ok').onclick=r);await close(p)}})}catch(e){console.warn(e)}step(3.5)}
- if(st.onb<4){await api.tutorial(d);step(4)}
- if(st.onb<5){d=document.querySelector('.intro')||stage(app);await pages(d,[[{t:'Ce butin est à toi.'},{t:'Le reste, il faudra le mériter.'}],[{t:'Chaque jour, le corbeau de ta guilde t\'apportera des clés.'},{t:'Équipe-toi. Monte de rang. Reviens vivant.'}],[{t:'Bonne chance, '+st.name+'.',cls:'gold big'}]],{last:true});step(5);st.onbDone=1;persist()}
+  await close(p);await step(2)}
+ if(st.onb<3){await api.appearance(d);await step(3)}
+ if(st.onb<3.5){d=document.querySelector('.intro')||stage(app);try{const M=await import('./ceremony.js');await M.ceremony(d,st,{sfx:api.sfx||(()=>{}),speech:async G=>{const p=await panel(d,`<div class="in-k">${G.cap} · capitaine</div><img class="cer-crest" src="${api.crest||''}" alt=""><h3>Bienvenue chez les ${G.n}, ${st.name}.</h3><p class="cer-motto">« ${G.m} »</p><p>Ton grimoire porte nos armes, désormais. Ici, on t'apprendra à ouvrir les portails. Et surtout à en revenir.</p><button class="in-btn" id="in-ok">Rejoindre les ${G.n}</button>`);p.classList.add('cer-panel');await new Promise(r=>p.querySelector('#in-ok').onclick=r);await close(p)}})}catch(e){console.warn(e)}await step(3.5)}
+ if(st.onb<4){await api.tutorial(d);await step(4)}
+ if(st.onb<5){d=document.querySelector('.intro')||stage(app);await pages(d,[[{t:'Ce butin est à toi.'},{t:'Le reste, il faudra le mériter.'}],[{t:'Chaque jour, le corbeau de ta guilde t\'apportera des clés.'},{t:'Équipe-toi. Monte de rang. Reviens vivant.'}],[{t:'Bonne chance, '+st.name+'.',cls:'gold big'}]],{last:true});await step(5)}
  await anim(d,[{opacity:1},{opacity:0}],{duration:900,easing:SOFT});d.remove()}
 export {panel,close,pages,stage,anim,embers};

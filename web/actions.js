@@ -25,7 +25,7 @@ const cleanName=v=>String(v||'').trim().replace(/[<>&"]/g,'').replace(/\s+/g,' '
 
 export const ACTIONS={
  // horloge : clés du corbeau, quêtes du jour
- sync(st,a,now){const keys=E.claimKeys(st,now);Q.sync&&Q.sync(st,now);return{keys}},
+ sync(st,a,now){Q.sync&&Q.sync(st,now);return{}},
  name(st,{name},now){if(st.named)no('Ton nom est déjà inscrit au registre.');const v=cleanName(name);if(v.length<2)no('Deux lettres au moins.');st.name=v;st.named=1;return{}},
  look(st,{look}){st.look=cleanLook(look);return{}},
  onb(st,{step}){const s=+step;if(!(s>(st.onb||0)&&s<=5))return{};st.onb=s;if(s>=5){if(!st.tutoDone)no('Le tutoriel n\'est pas terminé.');st.onbDone=1}return{}},
@@ -62,7 +62,8 @@ export const ACTIONS={
  salary(st,a,now){const got=SH.paySalary(st,now);if(!got)no('Le salaire du jour est déjà versé.');return{got}},
 };
 // exécute une action : horloge d'abord (clés), puis l'action, puis la garde-robe
-export function run(st,type,args,now){const fn=ACTIONS[type];if(!fn)throw new UserError('Action inconnue.');const keys=type==='sync'?0:E.claimKeys(st,now);const r=fn(st,args||{},now)||{};wardScan(st);if(keys)r.keysArrived=(r.keysArrived||0)+keys;return r}
+export function run(st,type,args,now){const fn=ACTIONS[type];if(!fn)throw new UserError('Action inconnue.');const keys=E.claimKeys(st,now);const r=fn(st,args||{},now)||{};wardScan(st);for(const L of D.LETTERS)E.peekPortal(st,L);// le prochain portail de chaque lettre est tiré ici, pas dans le navigateur
+ if(keys)r.keysArrived=(r.keysArrived||0)+keys;return r}
 // partie neuve (le serveur choisit la guilde parmi celles qui restent libres)
 export function initState(name,guild,now){const st=E.newState(cleanName(name)||'Héros');st.guild=guild;st.named=0;st.created=now;st.lastKeyCheck=now;return st}
 // ce que les autres joueurs voient de toi

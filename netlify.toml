@@ -1,0 +1,14 @@
+[build]
+  publish = "web"
+
+# connexion Google sur le même domaine que le jeu (Safari et appli installée)
+[[redirects]]
+  from = "/__/auth/*"
+  to = "https://heroes-b1e11.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

@@ -13,7 +13,7 @@ import {loadKnight,revealModel} from './thumbs.js';
 import {GUILDS,banner,brazier} from './decor.js';
 import {buildGrimoire,buildRelic} from './items.js';
 import {FAMS as FAM3D,buildFamiliar3D} from './fam3d.js';
-import {FAMSRC,MODELS} from './models.js';
+import {FAMSRC,MODELS,CRESTS} from './models.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const FGL={};const FL=new GLTFLoader();const loadFam=k=>FGL[k]?Promise.resolve():FL.loadAsync(FAMSRC[k]).then(g=>{FGL[k]=g}).catch(()=>{});
 const GODS7=['Vaelor','Isyra','Myrr','Orun','Neyra','Kaal','Thessa'];
@@ -58,12 +58,16 @@ function split(geo){const idx=geo.index.array,uv=geo.attributes.uv,pos=geo.attri
   if(y<ey-.02)beard.push(...c);else if(c.length<tot*.12&&y<ey+.25)face.push(...c);else hair.push(...c)});
  const sub=L=>{if(!L.length)return null;const g=geo.clone();const a=new (idx.constructor)(L.length*3);L.forEach((t,i)=>{a[i*3]=idx[t*3];a[i*3+1]=idx[t*3+1];a[i*3+2]=idx[t*3+2]});g.setIndex(new THREE.BufferAttribute(a,1));return g};
  return{face:sub(face),hair:sub(hair),beard:sub(beard)}}
+// crâne rasé : la coupe courte, resserrée contre le crâne et peinte couleur peau (sinon l'arrière de la tête est vide)
+let SCALP=null;function scalp(g){if(SCALP)return SCALP;const c=g.clone();const uv=c.attributes.uv,p=c.attributes.position;c.computeBoundingBox();const ctr=c.boundingBox.getCenter(new THREE.Vector3());ctr.y-=.05;const ids=new Set(c.index.array);
+ for(const i of ids){const x=uv.getX(i);if(Math.floor(x*8)===1)uv.setX(i,x-1/8);const v=new THREE.Vector3().fromBufferAttribute(p,i).sub(ctr).multiplyScalar(.93).add(ctr);p.setXYZ(i,v.x,v.y,v.z)}
+ uv.needsUpdate=true;p.needsUpdate=true;c.computeVertexNormals();return SCALP=c}
 // pose la tête choisie sur la figurine (à la place de la tête d'origine)
 export async function applyHead(hero,look){if(!hero||!look)return;const P=await headParts();let head=null;hero.traverse(m=>{if(m.isMesh&&m.name==='Knight_Head')head=m});if(!head)return;
  (head.userData.extra||[]).forEach(m=>m.parent&&m.parent.remove(m));head.userData.extra=[];
  const F=P[look.face|0];if(F&&F.face)head.geometry=F.face;Object.assign(head.material,{metalness:0,roughness:1,envMapIntensity:.35});
- const add=(g,name)=>{if(!g)return;const m=new THREE.SkinnedMesh(g,head.material);m.name=name;m.castShadow=true;m.bind(head.skeleton,head.bindMatrix);m.visible=head.visible&&!(name==='Knight_Hair'&&head.userData.hood);head.parent.add(m);head.userData.extra.push(m)};
- const cs=CUTSRC[look.cut|0];if(cs!==null&&P[cs])add(P[cs].hair,'Knight_Hair');if((look.beard|0)===1&&P[1])add(P[1].beard,'Knight_Beard');applyLook(hero,look)}
+ const add=(g,name)=>{if(!g)return;const m=new THREE.SkinnedMesh(g,head.material);m.name=name;m.castShadow=true;m.bind(head.skeleton,head.bindMatrix);m.visible=head.visible&&!((name==='Knight_Hair'||name==='Knight_Scalp')&&head.userData.hood);head.parent.add(m);head.userData.extra.push(m)};
+ const cs=CUTSRC[look.cut|0];if(cs!==null&&P[cs])add(P[cs].hair,'Knight_Hair');else if(P[0]&&P[0].hair)add(scalp(P[0].hair),'Knight_Scalp');if((look.beard|0)===1&&P[1])add(P[1].beard,'Knight_Beard');applyLook(hero,look)}
 const lookCache=new Map();
 function lookTex(base,look){const k=[look.skin|0,look.hair|0,look.eyes|0].join();if(lookCache.has(k))return lookCache.get(k);const img=base.image;const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);const cw=c.width/8,ch=c.height/4;
  const paint=(cx,hex)=>{const b=new THREE.Color(hex);const top=b.clone().offsetHSL(0,0,.035),bot=b.clone().offsetHSL(0,-.02,-.09);const gr=g.createLinearGradient(0,0,0,ch);gr.addColorStop(0,'#'+top.getHexString());gr.addColorStop(.5,hex);gr.addColorStop(1,'#'+bot.getHexString());g.fillStyle=gr;g.fillRect(cx*cw,0,cw,ch)};
@@ -72,6 +76,7 @@ function lookTex(base,look){const k=[look.skin|0,look.hair|0,look.eyes|0].join()
 export function applyLook(hero,look){if(!look||!hero)return;hero.traverse(m=>{if(m.isMesh&&m.name==='Knight_Head'&&m.material.map){const b=m.userData.baseMap||(m.userData.baseMap=m.material.map);m.material.map=lookTex(b,look);m.material.needsUpdate=true}})}
 const GCOL=['#5a1512','#b38a2e','#8e1b16','#8a929c','#1f3f8f','#1f6a2e','#c25a46','#4e1f70','#1c7a82'];
 // la cape d'origine colle au corps : on l'écarte du dos et on l'élargit pour qu'elle tombe par-dessus toutes les armures
+const _crest={};function crestTex(i){if(_crest[i])return _crest[i];const t=new THREE.TextureLoader().load(CRESTS[i]);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return _crest[i]=t}
 let CAPE=null;function capeGeo(g){if(CAPE)return CAPE;const c=g.clone();const p=c.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);const d=Math.min(1,Math.max(0,-y/1.12));p.setX(i,p.getX(i)*(1.06+.06*d));p.setZ(i,p.getZ(i)-(.15+.2*d))}p.needsUpdate=true;c.computeVertexNormals();c.computeBoundingSphere();return CAPE=c}
 const SHIELD_OFF=[0,0,.22,0];
 export async function buildHero(st,byId){let shieldO=null,shieldFix=0;const kn=await loadKnight();const base=SkeletonUtils.clone(kn.scene);base.updateMatrixWorld(true);const bones={};let hr=null,hl=null;
@@ -79,6 +84,12 @@ export async function buildHero(st,byId){let shieldO=null,shieldFix=0;const kn=a
  const suit=new THREE.MeshStandardMaterial({color:0x26221f,roughness:.92});let head=null;
  base.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;if(/^(1H_|2H_|Badge|Rectangle|Round|Spike|Knight_Helmet|Knight_Cape)/.test(m.name))m.visible=false;else if(/Knight_(Body|Arm|Leg)/.test(m.name))m.material=suit;if(m.name==='Knight_Cape'&&st.guild!=null){m.visible=true;m.geometry=capeGeo(m.geometry);m.material=new THREE.MeshStandardMaterial({color:new THREE.Color(GCOL[st.guild]||'#553'),roughness:.88,side:THREE.DoubleSide});m.userData.cape=1}else if(m.name==='Knight_Head'){head=m;m.material=m.material.clone();m.material.roughness=.85;m.material.color.setScalar(.82)}});
  const mx=new THREE.AnimationMixer(base);const idle=kn.animations.find(a=>a.name==='Idle');if(idle)mx.clipAction(idle).play();mx.update(.01);base.updateMatrixWorld(true);
+ // emblème de la guilde cousu dans le dos de la cape (suit la poitrine)
+ {let cape=null;base.traverse(m=>{if(m.userData&&m.userData.cape)cape=m});const chest=bones.chest||bones.Chest||Object.values(bones).find(b=>/chest|spine/i.test(b.name));
+  if(cape&&chest&&CRESTS[st.guild]){const g=cape.geometry;g.computeBoundingBox();const bb=g.boundingBox.clone().applyMatrix4(cape.matrixWorld);const w=(bb.max.x-bb.min.x)*.5;
+   const tex=crestTex(st.guild);const dec=new THREE.Mesh(new THREE.PlaneGeometry(w,w),new THREE.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.35,roughness:.8,polygonOffset:true,polygonOffsetFactor:-4,depthWrite:false}));
+   const ty=bb.max.y-(bb.max.y-bb.min.y)*.36;let zb=Infinity;const pv=new THREE.Vector3(),pa=g.attributes.position;for(let i=0;i<pa.count;i++){pv.fromBufferAttribute(pa,i).applyMatrix4(cape.matrixWorld);if(Math.abs(pv.y-ty)<w*.5&&Math.abs(pv.x-(bb.min.x+bb.max.x)/2)<w*.5)zb=Math.min(zb,pv.z)}if(!isFinite(zb))zb=bb.min.z;
+   dec.rotation.y=Math.PI;dec.position.set((bb.min.x+bb.max.x)/2,ty,zb-.015);base.add(dec);dec.updateMatrixWorld(true);chest.attach(dec);dec.userData.crest=1}}
  const ups=[];const slots={};
  const put=(slot,it)=>{if(!it)return;if(slot==='tete'&&st.hideHelm)return;const sk=it.skin||{};const seed=hash(sk.id||it.id);const sty=sk.style||it.style||'Démoniaque',rr=sk.rar||it.rar;
   const vt=sk.type||it.type;if(it.kind==='armure'){const a=buildArmor(vt,sty,rr,seed);a.parts.forEach(p=>{const b=bones[p.bone];if(b)b.attach(p.obj)});ups.push(armorAura(a,true));slots[slot]={parts:a.parts.map(p=>p.obj),it};if(HEAD.test(vt)&&head&&/heaume/.test(vt))head.visible=false;if(head&&/capuche|heaume|cornes/.test(vt))head.userData.hood=1}
@@ -97,19 +108,19 @@ async function buildSpecials(st,byId,HH){const group=new THREE.Group();const ups
  for(const k of['grimoire','relique','familier']){const it=byId(st.equip[k]);if(!it)continue;const m=await specialModel(it,HH);if(!m)continue;m.o.position.copy(P[k]);group.add(m.o);const y0=P[k].y;
   ups.push((t,dt)=>{m.u(t,dt);if(k!=='familier'){m.o.position.y=y0+Math.sin(t*1.5+(k==='relique'?1:0))*HH*.025;m.o.rotation.y+=dt*(k==='relique'?.8:.3)}})}return{group,ups,pos:P}}
 const slotBone={tete:'head',torse:'chest',jambes:'hips',main1:'handslot.r',main2:'handslot.l'};
-function stage(S,guildIdx=0){const g=new THREE.Group();const gd=GUILDS[guildIdx%9];
+function stage(S,guildIdx=0){const g=new THREE.Group();const neutral=guildIdx==null;const gd=neutral?['',0x2a2420,0xffa050,'']:GUILDS[guildIdx%9];
  const fl=new THREE.Mesh(new THREE.CircleGeometry(6,64),new THREE.MeshStandardMaterial({color:0x1a181e,roughness:.95,map:noiseTex()}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;g.add(fl);
  const ms=mist({w:10,d:10,c:0x2a2634,op:.25,layers:2,y:.08,dy:.2});g.add(ms);
  const key=new THREE.SpotLight(0xffe2c8,22,14,.5,.7,1.4);key.position.set(2.2,5.5,3.8);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.target.position.set(0,1,0);g.add(key,key.target);
  const rim=new THREE.DirectionalLight(gd[2],1.6);rim.position.set(-3,3,-4);g.add(rim);const fill=new THREE.HemisphereLight(0x6070a0,0x0a0606,.35);g.add(fill);
  // la torche quitte le sol pour le mur du fond : sa place revient au familier
  const wall=new THREE.Mesh(new THREE.PlaneGeometry(14,7),new THREE.MeshStandardMaterial({color:0x121016,roughness:.96,map:noiseTex()}));wall.position.set(0,3.5,-3.2);wall.receiveShadow=true;g.add(wall);
- const br=brazier(gd[2],.8);br.scale.setScalar(.42);br.position.set(-1.55,2.05,-3.05);g.add(br);const arm=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.32),new THREE.MeshStandardMaterial({color:0x2a2420,metalness:.6,roughness:.5}));arm.position.set(-1.55,2.0,-3.05+.13);g.add(arm);const br2=brazier(gd[2],.8);br2.scale.setScalar(.42);br2.position.set(1.55+1.2,2.05,-3.05);g.add(br2);const bn=banner(gd,1.1,2.6);bn.position.set(1.6,3.4,-2.2);g.add(bn);
+ const br=brazier(gd[2],.8);br.scale.setScalar(.42);br.position.set(-1.55,2.05,-3.05);g.add(br);const arm=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.32),new THREE.MeshStandardMaterial({color:0x2a2420,metalness:.6,roughness:.5}));arm.position.set(-1.55,2.0,-3.05+.13);g.add(arm);const br2=brazier(gd[2],.8);br2.scale.setScalar(.42);br2.position.set(1.55+1.2,2.05,-3.05);g.add(br2);const bn=neutral?{userData:{update(){}}}:banner(gd,1.1,2.6);if(!neutral){bn.position.set(1.6,3.4,-2.2);g.add(bn)}
  S.background=C(0x07060b);S.fog=new THREE.FogExp2(0x07060b,.07);
  g.userData.update=(t,dt)=>{ms.userData.update(t);br.userData.update(t,dt);br2.userData.update(t,dt);bn.userData.update(t)};return g}
 // ---------- la vue Héros ----------
 export class HeroView{constructor(canvas,st,byId,opts={}){this.cv=canvas;this.st=st;this.byId=byId;this.v=makeView(canvas,{bloom:.45});this.T=0;this.alive=true;this.fx=[];this.root=new THREE.Group();this.v.S.add(this.root);
-  this.stage=stage(this.v.S,st.guild||0);this.v.S.add(this.stage);this.v.cam.position.set(0,1.75,5.4);this.v.cam.lookAt(0,1.05,0);this.turn=dragRotate(canvas,this.root,{auto:opts.auto??.12,home:opts.home});
+  this.stage=stage(this.v.S,st.guild===null?null:(st.guild||0));this.v.S.add(this.stage);this.v.cam.position.set(0,1.75,5.4);this.v.cam.lookAt(0,1.05,0);this.turn=dragRotate(canvas,this.root,{auto:opts.auto??.12,home:opts.home});
   this.ready=this.rebuild();const clock=new THREE.Clock();const loop=()=>{if(!this.alive)return;requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);this.tick(dt)};loop();this.onResize=()=>{this.v.size();this.refit&&this.refit()};addEventListener('resize',this.onResize)}
  async rebuild(){const h=await buildHero(this.st,this.byId);if(!this.alive)return;if(this.hero)this.root.remove(this.hero);this.hero=h;this.root.add(h);if(!this.framed){this.framed=true;const b=new THREE.Box3().setFromObject(h);const H=b.max.y-b.min.y;const cam=this.v.cam;const fit=()=>{const tn=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));let d=(H*.86)/tn*(cam.aspect<.75?1.25:1);const hasF=!!this.st.equip.familier;const need=(hasF?H*.92:H*.6)/(tn*cam.aspect);d=Math.max(d,Math.min(need,d*1.45));cam.position.set(hasF?-H*.12:0,H*.58,d);cam.lookAt(hasF?-H*.12:0,H*.5,0)};fit();this.refit=fit}return h}
  tick(dt){this.T+=dt;const t=this.T;this.stage.userData.update(t,dt);if(this.hero)this.hero.userData.update(t,dt);this.turn(dt);this.fx=this.fx.filter(f=>!f(t,dt));
